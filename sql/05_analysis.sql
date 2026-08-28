@@ -5,7 +5,8 @@
 -- Answering analytical questions across USDA agricultural
 -- production datasets after schema repair, cleaning, and QA.
 -- ============================================================
-
+SELECT COUNT(*)
+FROM cheese_production;
 
 -- ============================================================
 -- QUESTION 1: MILK PRODUCTION
