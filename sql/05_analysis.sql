@@ -1,111 +1,37 @@
--- Question 1) Find the total milk production for the year 2023.
-
-SELECT Year, SUM(Value) AS Total_Milk_Production
-FROM milk_production 
-WHERE Year = 2023;
-
--- Question 2)Show coffee production data for the year 2015. 
--- What is the total value?
-
-SELECT Year, SUM(Value) AS coffee_Total_Production
-FROM coffee_production 
-WHERE Year = 2015;
-
---Question 3) Find the average honey production for the year 2022.
+-- ============================================================
+-- USDA Agricultural Production SQL Project
+-- 05_analysis.sql
+--
+-- Answering analytical questions across USDA agricultural
+-- production datasets after schema repair, cleaning, and QA.
+-- ============================================================
 
 
-SELECT Year, AVG(Value) AS Honey_Mean_Production
-FROM honey_production 
-WHERE Year = 2022;
+-- ============================================================
+-- QUESTION 1: MILK PRODUCTION
+-- ============================================================
 
---Question 4) Get the state names with their corresponding ANSI codes from the state_lookup table. What number is Iowa?
-
-SELECT 
-	State, State_ANSI
-FROM state_lookup
-GROUP BY State;
-
--- Question 5) Find the highest yogurt production value for the year 2022.
-
-SELECT DISTINCT milk_production.State_ANSI 
-FROM honey_production
-JOIN milk_production
-    ON honey_production.State_ANSI = milk_production.State_ANSI
-WHERE milk_production."Year" = 2022 AND honey_production."Year" = 2022
-
--- Find the total yogurt production for states that also produced cheese in 2022.
-
--- Summing yogurt production for states that are producing cheese in 2022.
-SELECT SUM(Value) AS total_yogurt_production
-FROM yogurt_production
-WHERE Year = 2022
-  AND State_ANSI IN (
-      SELECT State_ANSI
-      FROM cheese_production
-      WHERE Year = 2022
-  );
-
----------------------------------------------------------------
--- 1) Can you find out the total milk production for 2023? Your manager wants this information for the yearly report. What is the total milk production for 2023?
-
-SELECT Year, SUM(Value) AS Total_Milk_Production
-FROM milk_production 
-WHERE Year = 2023;
-
--- 2) Which states had cheese production greater than 100 million in April 2023? The Cheese Department wants to focus their marketing efforts there. How many states are there?
-SELECT State_ANSI AS State_ANSI, SUM(Value) AS Total_Cheese_Production
-FROM cheese_production 
-WHERE Year = 2023 AND Period = 'APR'
-GROUP BY State_ANSI 
-HAVING Total_Cheese_Production > 100000000;
-
--- Inspecting qualifying April 2023 cheese records with their stored State_ANSI values.
+-- Calculating total milk production for 2023.
 SELECT
-    rowid,
-    State_ANSI,
-    quote(State_ANSI) AS stored_state_ansi,
-    typeof(State_ANSI) AS state_ansi_type,
-    Value
-FROM cheese_production
+    Year,
+    SUM(Value) AS total_milk_production
+FROM milk_production
 WHERE Year = 2023
-  AND Period = 'APR'
-  AND Value > 100000000;
+GROUP BY Year;
 
--- Checking for missing or blank State_ANSI values.
-SELECT *
-FROM cheese_production
-WHERE State_ANSI IS NULL
-   OR TRIM(CAST(State_ANSI AS TEXT)) = '';
 
--- Inspecting blank State_ANSI records by reporting period.
-SELECT
-    Year,
-    Period,
-    Geo_Level,
-    Commodity_ID,
-    Domain,
-    Value
-FROM cheese_production
-WHERE State_ANSI IS NULL
-   OR TRIM(CAST(State_ANSI AS TEXT)) = ''
-ORDER BY Year, Period;
+-- ============================================================
+-- QUESTION 2: CHEESE PRODUCTION
+-- ============================================================
 
--- 🔎 Counting blank State_ANSI records within each reporting period.
-SELECT
-    Year,
-    Period,
-    COUNT(*) AS blank_state_ansi_rows
-FROM cheese_production
-WHERE State_ANSI IS NULL
-   OR TRIM(CAST(State_ANSI AS TEXT)) = ''
-GROUP BY
-    Year,
-    Period
-ORDER BY
-    Year,
-    Period;
+-- Identifying states with more than 100 million in cheese
+-- production during April 2023.
+--
+-- QA identified one blank State_ANSI within every affected
+-- Year/Period reporting slice, including April 2023.
 
--- 🔎 Identifying candidate State_ANSI codes for the blank April 2023 cheese record.
+-- Identifying candidate State_ANSI codes for the blank
+-- April 2023 cheese production record.
 SELECT
     cp.State_ANSI,
     sl.State,
@@ -128,13 +54,27 @@ GROUP BY
     sl.State
 ORDER BY other_periods_present DESC;
 
--- Applying the validated April 2023 State_ANSI inference before counting qualifying states.
+
+/*
+Finding:
+State_ANSI 6 (California) is the only state absent from the
+April 2023 reporting slice while appearing in the other
+2023 reporting periods.
+
+The missing April State_ANSI is therefore inferred as 6 for
+this specific analytical query rather than permanently
+overwriting the source data.
+*/
+
+
+-- Applying the validated State_ANSI inference before
+-- aggregating April 2023 cheese production.
 SELECT
     CASE
         WHEN TRIM(CAST(State_ANSI AS TEXT)) = '' THEN 6
         ELSE State_ANSI
-    END AS State_ANSI,
-    SUM(Value) AS Total_Cheese_Production
+    END AS state_ansi,
+    SUM(Value) AS total_cheese_production
 FROM cheese_production
 WHERE Year = 2023
   AND Period = 'APR'
@@ -143,70 +83,138 @@ GROUP BY
         WHEN TRIM(CAST(State_ANSI AS TEXT)) = '' THEN 6
         ELSE State_ANSI
     END
-HAVING SUM(Value) > 100000000;
-
--------------------------------
-
--- 3) Your manager wants to know how coffee production has changed over the years. What is the total value of coffee production for 2011?
+HAVING SUM(Value) > 100000000
+ORDER BY total_cheese_production DESC;
 
 
-SELECT Year, SUM(Value) AS coffee_Total_Production
-FROM coffee_production 
-WHERE Year = 2011;
+-- ============================================================
+-- QUESTION 3: COFFEE PRODUCTION
+-- ============================================================
 
---- 4) Question 4) There's a meeting with the Honey Council next week. Find the average honey production for 2022 so you're prepared.
+-- Calculating total coffee production for 2011.
+SELECT
+    Year,
+    SUM(Value) AS total_coffee_production
+FROM coffee_production
+WHERE Year = 2011
+GROUP BY Year;
 
-SELECT Year, AVG(Value) AS Honey_Mean_Production
-FROM honey_production 
-WHERE Year = 2022;
 
--- 5) The State Relations team wants a list of all states names with their corresponding ANSI codes. Can you generate that list? What is the State_ANSI code for Florida?
-SELECT 
-	State, State_ANSI
+-- ============================================================
+-- QUESTION 4: HONEY PRODUCTION
+-- ============================================================
+
+-- Calculating average honey production for 2022.
+SELECT
+    Year,
+    AVG(Value) AS average_honey_production
+FROM honey_production
+WHERE Year = 2022
+GROUP BY Year;
+
+
+-- ============================================================
+-- QUESTION 5: STATE LOOKUP
+-- ============================================================
+
+-- Listing state names with their corresponding ANSI codes.
+SELECT
+    State,
+    State_ANSI
 FROM state_lookup
-GROUP BY State;
+ORDER BY State;
 
--- Question 6) For a cross-commodity report, can you list all states with their cheese production values, even if they didn't produce any cheese in April of 2023? What is the total for NEW JERSEY?
-SELECT sl.State,
-	COALESCE(cp.value,0) AS cheese_production
-FROM state_lookup sl
-LEFT JOIN cheese_production cp
-	ON sl.State_ANSI = cp.State_ANSI 
-	AND cp.Year = 2023
-	AND cp.Period = 'APR'
--- 7) Can you find the total yogurt production for states in the year 2022 which also have cheese production data from 2023? This will help the Dairy Division in their planning.
-	SELECT SUM(Value)
-	FROM yogurt_production
-	WHERE Year = 2022
-		AND yogurt_production.State_ANSI IN (
-		SELECT cheese_production.State_ANSI
-		FROM cheese_production
-		WHERE Year = 2023
-		);
--- 8) List all states from state_lookup that are missing from milk_production in 2023. How many states are there?
-SELECT COUNT(state_lookup.State_ANSI)
-FROM state_lookup
-WHERE state_lookup.State_ANSI NOT IN(
-	SELECT milk_production.State_ANSI
-		FROM milk_production
-		WHERE Year = 2023
-		);
 
--- 9) List all states with their cheese production values, including states that didn't produce any cheese in April 2023. Did Delaware produce any cheese in April 2023?
+-- ============================================================
+-- QUESTION 6: APRIL 2023 CHEESE BY STATE
+-- ============================================================
+
+-- Returning every state with its total April 2023 cheese
+-- production while retaining states with no reported production.
 SELECT
     sl.State,
-    COALESCE(cp.Value, 0) AS cheese_production
+    COALESCE(SUM(cp.Value), 0) AS cheese_production
 FROM state_lookup AS sl
 LEFT JOIN cheese_production AS cp
     ON sl.State_ANSI = cp.State_ANSI
     AND cp.Year = 2023
-    AND cp.Period = 'APR';
+    AND cp.Period = 'APR'
+GROUP BY
+    sl.State,
+    sl.State_ANSI
+ORDER BY sl.State;
 
--- 10)Find the average coffee production for all years where the honey production exceeded 1 million.
-SELECT AVG(Value) AS coffee_Mean_Production
-FROM coffee_production 
-WHERE coffee_Production."Year"  IN (
-	SELECT honey_production.Year
-	FROM honey_production
-	GROUP BY Year 
-	HAVING SUM(Value)>1000000);
+
+-- ============================================================
+-- QUESTION 7: YOGURT AND CHEESE PRODUCTION
+-- ============================================================
+
+-- Calculating 2022 yogurt production for states that also
+-- contain cheese production data in 2023.
+SELECT
+    SUM(yp.Value) AS total_yogurt_production
+FROM yogurt_production AS yp
+WHERE yp.Year = 2022
+  AND yp.State_ANSI IN (
+      SELECT DISTINCT cp.State_ANSI
+      FROM cheese_production AS cp
+      WHERE cp.Year = 2023
+        AND TRIM(CAST(cp.State_ANSI AS TEXT)) <> ''
+  );
+
+
+-- ============================================================
+-- QUESTION 8: STATES MISSING FROM MILK PRODUCTION
+-- ============================================================
+
+-- Listing states that do not appear in 2023 milk production
+-- and displaying the total number of missing states.
+SELECT
+    sl.State,
+    sl.State_ANSI,
+    COUNT(*) OVER () AS total_missing_states
+FROM state_lookup AS sl
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM milk_production AS mp
+    WHERE mp.State_ANSI = sl.State_ANSI
+      AND mp.Year = 2023
+)
+ORDER BY sl.State;
+
+
+-- ============================================================
+-- QUESTION 9: DELAWARE CHEESE PRODUCTION
+-- ============================================================
+
+-- Returning every state with April 2023 cheese production,
+-- including states with no matching production record.
+SELECT
+    sl.State,
+    COALESCE(SUM(cp.Value), 0) AS cheese_production
+FROM state_lookup AS sl
+LEFT JOIN cheese_production AS cp
+    ON sl.State_ANSI = cp.State_ANSI
+    AND cp.Year = 2023
+    AND cp.Period = 'APR'
+GROUP BY
+    sl.State,
+    sl.State_ANSI
+ORDER BY sl.State;
+
+
+-- ============================================================
+-- QUESTION 10: COFFEE PRODUCTION BY HONEY-PRODUCING YEARS
+-- ============================================================
+
+-- Calculating average coffee production for years where total
+-- annual honey production exceeds one million.
+SELECT
+    AVG(cp.Value) AS average_coffee_production
+FROM coffee_production AS cp
+WHERE cp.Year IN (
+    SELECT hp.Year
+    FROM honey_production AS hp
+    GROUP BY hp.Year
+    HAVING SUM(hp.Value) > 1000000
+);

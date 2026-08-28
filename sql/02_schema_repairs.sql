@@ -1,4 +1,23 @@
--- Inspecting cheese production schema for invalid column identifiers.
+-- ============================================================
+-- USDA Agricultural Production SQL Project
+-- 02_schema_repairs.sql
+--
+-- Documenting schema repairs applied after CSV ingestion
+-- introduced invalid column identifiers and mapping issues.
+--
+-- NOTE:
+-- This script records the repair workflow used during the
+-- original project build and contains destructive operations
+-- such as DROP TABLE. It is not intended to be rerun against
+-- the final cleaned database.
+-- ============================================================
+
+
+-- ============================================================
+-- CHEESE PRODUCTION
+-- ============================================================
+
+-- Inspecting cheese production column identifiers for hidden characters.
 SELECT
     cid,
     quote(name) AS exact_name,
@@ -7,7 +26,7 @@ SELECT
 FROM pragma_table_info('cheese_production');
 
 
--- Creating a clean cheese production table with correctly named columns.
+-- Creating a clean cheese production replacement table.
 CREATE TABLE cheese_production_clean (
     Year INTEGER,
     Period TEXT,
@@ -30,33 +49,14 @@ SELECT COUNT(*) AS total_rows
 FROM cheese_production_clean;
 
 
--- Removing the original cheese production table containing invalid column identifiers.
+-- Removing the original cheese production table containing invalid identifiers.
 DROP TABLE cheese_production;
 
 
--- Renaming the clean cheese production table to the original table name.
+-- Renaming the repaired cheese table to the intended production table name.
 ALTER TABLE cheese_production_clean
 RENAME TO cheese_production;
 
--- Inspecting how cheese production values are currently stored.
-SELECT
-    Value,
-    typeof(Value) AS value_type,
-    quote(Value) AS stored_value
-FROM cheese_production
-LIMIT 10;
-
--- Removing embedded commas from cheese production values.
-UPDATE cheese_production
-SET Value = REPLACE(Value, ',', '');
-
--- Verifying that cheese production values are stored numerically after cleaning.
-SELECT
-    Value,
-    typeof(Value) AS value_type,
-    quote(Value) AS stored_value
-FROM cheese_production
-LIMIT 10;
 
 -- Verifying the repaired cheese production schema.
 SELECT
@@ -67,17 +67,29 @@ SELECT
 FROM pragma_table_info('cheese_production');
 
 
--- Confirming that the cheese production row count is preserved after schema repair.
+-- Confirming that the cheese production row count is preserved.
 SELECT COUNT(*) AS total_rows
 FROM cheese_production;
 
 
--- Removing the incorrectly imported coffee production table
--- Resetting the coffee production table after incorrect CSV column mapping:
+-- ============================================================
+-- COFFEE PRODUCTION
+-- ============================================================
+
+-- Inspecting coffee production column identifiers after the incorrect import.
+SELECT
+    cid,
+    quote(name) AS exact_name,
+    length(name) AS name_length,
+    hex(name) AS raw_name
+FROM pragma_table_info('coffee_production');
+
+
+-- Removing the incorrectly mapped coffee production table.
 DROP TABLE coffee_production;
 
 
---Recreating the table using the intended USDA production schema:
+-- Recreating coffee production using the intended USDA schema.
 CREATE TABLE coffee_production (
     Year INTEGER,
     Period TEXT,
@@ -87,36 +99,62 @@ CREATE TABLE coffee_production (
     Value INTEGER
 );
 
--- Displaying table:
-SELECT *
-FROM coffee_production
-LIMIT 10;
 
--- Recreating a clean egg replacement table with correctly named columns.
+-- Reimporting coffee_production.csv through DBeaver using explicit target mappings.
+
+
+-- Verifying the repaired coffee production schema.
+SELECT
+    cid,
+    quote(name) AS exact_name,
+    length(name) AS name_length,
+    hex(name) AS raw_name
+FROM pragma_table_info('coffee_production');
+
+
+-- ============================================================
+-- EGG PRODUCTION
+-- ============================================================
+
+-- Inspecting egg production column identifiers for hidden characters.
+SELECT
+    cid,
+    quote(name) AS exact_name,
+    length(name) AS name_length,
+    hex(name) AS raw_name
+FROM pragma_table_info('egg_production');
+
+
+-- Creating a clean egg production replacement table.
 CREATE TABLE egg_production_clean (
-	Year INTEGER,
-	Period TEXT,
-	Geo_Level TEXT,
+    Year INTEGER,
+    Period TEXT,
+    Geo_Level TEXT,
     State_ANSI INTEGER,
     Commodity_ID INTEGER,
     Value INTEGER
-    );
+);
 
--- Copying all existing egg production records into the clean schema.
+
+-- Copying existing egg production records into the clean schema.
 INSERT INTO egg_production_clean
 SELECT *
 FROM egg_production;
 
--- Confirming that all records were copied successfully.
+
+-- Confirming that all egg production records are copied successfully.
 SELECT COUNT(*) AS total_rows
 FROM egg_production_clean;
 
--- Removing the original table containing invalid column identifiers.
+
+-- Removing the original egg production table containing invalid identifiers.
 DROP TABLE egg_production;
 
--- Renaming the repaired table to the original production table name.
+
+-- Renaming the repaired egg table to the intended production table name.
 ALTER TABLE egg_production_clean
 RENAME TO egg_production;
+
 
 -- Verifying the repaired egg production schema.
 SELECT
@@ -126,26 +164,17 @@ SELECT
     hex(name) AS raw_name
 FROM pragma_table_info('egg_production');
 
--- Confirming row count was preserved after schema repair.
+
+-- Confirming that the egg production row count is preserved.
 SELECT COUNT(*) AS total_rows
 FROM egg_production;
 
--- Removing embedded commas from egg production values.
-UPDATE egg_production
-SET Value = REPLACE(Value, ',', '');
 
--- Verifying that Value now resolves correctly and is stored numerically.
-SELECT
-    Value,
-    typeof(Value) AS value_type,
-    quote(Value) AS stored_value
-FROM egg_production
-LIMIT 10;
+-- ============================================================
+-- HONEY PRODUCTION
+-- ============================================================
 
--- TODO: Refactor the egg production repair steps into a clearly labelled
--- schema repair pipeline and move final QA checks into the validation script.
-
--- Inspecting the honey production schema before continuing QA.
+-- Inspecting honey production column identifiers for hidden characters.
 SELECT
     cid,
     quote(name) AS exact_name,
@@ -153,17 +182,23 @@ SELECT
     hex(name) AS raw_name
 FROM pragma_table_info('honey_production');
 
--- Removing the honey production table with invalid column identifiers.
+
+-- Removing the honey production table containing invalid identifiers.
 DROP TABLE honey_production;
 
--- Recreating the honey production table with clean column names.
+
+-- Recreating honey production using its intended five-column schema.
 CREATE TABLE honey_production (
     Year INTEGER,
     Geo_Level TEXT,
     State_ANSI INTEGER,
     Commodity_ID INTEGER,
- 	Value INTEGER
+    Value INTEGER
 );
+
+
+-- Reimporting honey_production.csv through DBeaver using explicit target mappings.
+
 
 -- Verifying the repaired honey production schema.
 SELECT
@@ -174,23 +209,11 @@ SELECT
 FROM pragma_table_info('honey_production');
 
 
--- Removing embedded commas from honey production values.
-UPDATE honey_production
-SET Value = REPLACE(Value, ',', '');
+-- ============================================================
+-- MILK PRODUCTION
+-- ============================================================
 
--- Verifying that Value resolves correctly and inspect its stored datatype.
-SELECT
-    Value,
-    typeof(Value) AS value_type,
-    quote(Value) AS stored_value
-FROM honey_production _production
-LIMIT 10;
-
-
-
-
-
--- Inspecting milk production schema before importing data.
+-- Inspecting milk production column identifiers for hidden characters.
 SELECT
     cid,
     quote(name) AS exact_name,
@@ -198,7 +221,8 @@ SELECT
     hex(name) AS raw_name
 FROM pragma_table_info('milk_production');
 
--- Creating a clean milk production table with correctly named columns.
+
+-- Creating a clean milk production replacement table.
 CREATE TABLE milk_production_clean (
     Year INTEGER,
     Period TEXT,
@@ -209,34 +233,33 @@ CREATE TABLE milk_production_clean (
     Value INTEGER
 );
 
--- Removing the empty milk table with invalid column identifiers.
+
+-- Removing the empty milk production table containing invalid identifiers.
 DROP TABLE milk_production;
 
--- Renaming the clean table to the intended production table name.
+
+-- Renaming the clean milk table to the intended production table name.
 ALTER TABLE milk_production_clean
 RENAME TO milk_production;
 
--- Confirming the total number of imported milk production records.
-SELECT COUNT(*) AS total_rows
-FROM milk_production;
 
--- Removing embedded commas from milk production values.
-UPDATE milk_production
-SET Value = REPLACE(Value, ',', '');
+-- Reimporting milk_production.csv through DBeaver using explicit target mappings.
 
--- Verifying that Value resolves correctly and inspect its stored datatype.
+
+-- Verifying the repaired milk production schema.
 SELECT
-    Value,
-    typeof(Value) AS value_type,
-    quote(Value) AS stored_value
-FROM milk_production
-LIMIT 10;
+    cid,
+    quote(name) AS exact_name,
+    length(name) AS name_length,
+    hex(name) AS raw_name
+FROM pragma_table_info('milk_production');
 
--- TODO: Refactor the milk production workflow into a clearly labelled
--- schema repair, cleaning, and validation pipeline.
--- Add explicit pre-cleaning and post-cleaning Value datatype checks.
 
--- Inspecting state lookup schema before importing data.
+-- ============================================================
+-- STATE LOOKUP
+-- ============================================================
+
+-- Inspecting state lookup column identifiers for hidden characters.
 SELECT
     cid,
     quote(name) AS exact_name,
@@ -244,14 +267,20 @@ SELECT
     hex(name) AS raw_name
 FROM pragma_table_info('state_lookup');
 
--- Removing the state lookup table with invalid column identifiers.
+
+-- Removing the state lookup table containing invalid identifiers.
 DROP TABLE state_lookup;
+
 
 -- Recreating the state lookup table with clean column names.
 CREATE TABLE state_lookup (
     State TEXT,
     State_ANSI INTEGER
 );
+
+
+-- Reimporting state_lookup.csv through DBeaver using explicit target mappings.
+
 
 -- Verifying the repaired state lookup schema.
 SELECT
@@ -261,22 +290,12 @@ SELECT
     hex(name) AS raw_name
 FROM pragma_table_info('state_lookup');
 
--- Confirming State_ANSI contains no missing values.
-SELECT COUNT(*) AS missing_ansi
-FROM state_lookup
-WHERE State_ANSI IS NULL;
 
--- Confirming each State_ANSI code appears only once.
-SELECT
-    State_ANSI,
-    COUNT(*) AS occurrences
-FROM state_lookup
-GROUP BY State_ANSI
-HAVING COUNT(*) > 1;
+-- ============================================================
+-- YOGURT PRODUCTION
+-- ============================================================
 
--- All clear with this table 
-
--- Inspecting yogurt production schema before importing data.
+-- Inspecting yogurt production column identifiers for hidden characters.
 SELECT
     cid,
     quote(name) AS exact_name,
@@ -284,10 +303,12 @@ SELECT
     hex(name) AS raw_name
 FROM pragma_table_info('yogurt_production');
 
--- Removing the state lookup table with invalid column identifiers.
+
+-- Removing the yogurt production table containing invalid identifiers.
 DROP TABLE yogurt_production;
 
--- Recreating the yogurt production table with clean column names.
+
+-- Recreating yogurt production using the intended USDA schema.
 CREATE TABLE yogurt_production (
     Year INTEGER,
     Period TEXT,
@@ -298,6 +319,10 @@ CREATE TABLE yogurt_production (
     Value INTEGER
 );
 
+
+-- Reimporting yogurt_production.csv through DBeaver using explicit target mappings.
+
+
 -- Verifying the repaired yogurt production schema.
 SELECT
     cid,
@@ -305,23 +330,3 @@ SELECT
     length(name) AS name_length,
     hex(name) AS raw_name
 FROM pragma_table_info('yogurt_production');
-
--- Removing embedded commas from yogurt production values.
-UPDATE yogurt_production
-SET Value = REPLACE(Value, ',', '');
-
-
--- Verifying that Value resolves correctly and inspect its stored datatype.
-SELECT
-    Value,
-    typeof(Value) AS value_type,
-    quote(Value) AS stored_value
-FROM yogurt_production
-LIMIT 10;
-
--- TODO: Begin dataset profiling and QA:
--- 1. Profile NULLs and suppressed values such as (D).
--- 2. Validate State_ANSI coverage against state_lookup.
--- 3. Review Period categories (monthly vs MARKETING YEAR).
--- 4. Check duplicates and row counts.
--- 5. Start analysis only after QA checks pass.

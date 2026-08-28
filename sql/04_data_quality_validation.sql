@@ -1,7 +1,18 @@
--- QA 1: Counting records across all tables:
+-- ============================================================
+-- USDA Agricultural Production SQL Project
+-- 04_data_quality_validation.sql
+--
+-- Validating row counts, missing values, exact duplicates,
+-- USDA suppression codes, and State_ANSI reference integrity
+-- before completing analytical queries.
+-- ============================================================
 
 
--- Counting cheese production records and label the result for the QA summary.
+-- ============================================================
+-- QA 1: ROW COUNT BASELINE
+-- ============================================================
+
+-- Counting records across all imported tables.
 SELECT
     'cheese_production' AS table_name,
     COUNT(*) AS total_rows
@@ -9,15 +20,13 @@ FROM cheese_production
 
 UNION ALL
 
--- Counting coffee production records and labelling the result for the QA summary.
 SELECT
-    'coffee_production', 
+    'coffee_production',
     COUNT(*)
 FROM coffee_production
 
 UNION ALL
 
--- Counting egg production records and labelling the result for the QA summary.
 SELECT
     'egg_production',
     COUNT(*)
@@ -25,7 +34,6 @@ FROM egg_production
 
 UNION ALL
 
--- Counting honey production records and labelling the result for the QA summary.
 SELECT
     'honey_production',
     COUNT(*)
@@ -33,30 +41,44 @@ FROM honey_production
 
 UNION ALL
 
--- Counting milk production records and labelling the result for the QA summary.
 SELECT
-    'milk_production' ,
+    'milk_production',
     COUNT(*)
 FROM milk_production
 
 UNION ALL
--- Counting state lookup records and labelling the result for the QA summary.
+
 SELECT
     'state_lookup',
     COUNT(*)
 FROM state_lookup
 
 UNION ALL
--- Counting state lookup records and labelling the result for the QA summary.
+
 SELECT
     'yogurt_production',
     COUNT(*)
 FROM yogurt_production;
 
 
--------------------------------------------------------------------------------
+/*
+Expected row-count baseline:
 
--- QA 2: Counting missing values across cheese production columns.
+cheese_production   7488
+coffee_production     71
+egg_production      6327
+honey_production    1559
+milk_production    37638
+state_lookup          50
+yogurt_production    149
+*/
+
+
+-- ============================================================
+-- QA 2: SQL NULL PROFILING
+-- ============================================================
+
+-- Counting SQL NULL values across cheese production columns.
 SELECT
     COUNT(*) - COUNT(Year) AS year_nulls,
     COUNT(*) - COUNT(Period) AS period_nulls,
@@ -67,7 +89,8 @@ SELECT
     COUNT(*) - COUNT(Value) AS value_nulls
 FROM cheese_production;
 
--- QA 2.1: Counting missing values across coffee production columns.
+
+-- Counting SQL NULL values across coffee production columns.
 SELECT
     COUNT(*) - COUNT(Year) AS year_nulls,
     COUNT(*) - COUNT(Period) AS period_nulls,
@@ -76,8 +99,9 @@ SELECT
     COUNT(*) - COUNT(Commodity_ID) AS commodity_id_nulls,
     COUNT(*) - COUNT(Value) AS value_nulls
 FROM coffee_production;
--- QA 2.2: Counting missing values across egg production columns.
 
+
+-- Counting SQL NULL values across egg production columns.
 SELECT
     COUNT(*) - COUNT(Year) AS year_nulls,
     COUNT(*) - COUNT(Period) AS period_nulls,
@@ -87,7 +111,8 @@ SELECT
     COUNT(*) - COUNT(Value) AS value_nulls
 FROM egg_production;
 
--- QA 2.3: Counting missing values across honey production columns.
+
+-- Counting SQL NULL values across honey production columns.
 SELECT
     COUNT(*) - COUNT(Year) AS year_nulls,
     COUNT(*) - COUNT(Geo_Level) AS geo_level_nulls,
@@ -96,7 +121,8 @@ SELECT
     COUNT(*) - COUNT(Value) AS value_nulls
 FROM honey_production;
 
--- QA 2.4: Counting missing values across milk production columns.
+
+-- Counting SQL NULL values across milk production columns.
 SELECT
     COUNT(*) - COUNT(Year) AS year_nulls,
     COUNT(*) - COUNT(Period) AS period_nulls,
@@ -107,13 +133,15 @@ SELECT
     COUNT(*) - COUNT(Value) AS value_nulls
 FROM milk_production;
 
--- QA 2.5: Counting missing values across state lookup columns.
-SELECT 
-	COUNT(*) - COUNT(State) AS state_nulls,
-	COUNT(*) - COUNT(State_ANSI) AS state_ansi_nulls
+
+-- Counting SQL NULL values across state lookup columns.
+SELECT
+    COUNT(*) - COUNT(State) AS state_nulls,
+    COUNT(*) - COUNT(State_ANSI) AS state_ansi_nulls
 FROM state_lookup;
 
--- QA 2.6: Counting missing values across yogurt production columns.
+
+-- Counting SQL NULL values across yogurt production columns.
 SELECT
     COUNT(*) - COUNT(Year) AS year_nulls,
     COUNT(*) - COUNT(Period) AS period_nulls,
@@ -122,15 +150,100 @@ SELECT
     COUNT(*) - COUNT(Commodity_ID) AS commodity_id_nulls,
     COUNT(*) - COUNT(Domain) AS domain_nulls,
     COUNT(*) - COUNT(Value) AS value_nulls
-FROM yogurt_production; 
- -- ✅ QA 2: Confirming that no NULL values are present across the validated tables.
+FROM yogurt_production;
 
 
--------------------------------------------------------------------------------
--- 🔁 QA 3: Checking for exact duplicate records across the validated tables.
+-- ============================================================
+-- QA 2B: BLANK State_ANSI PROFILING
+-- ============================================================
+
+-- Checking for State_ANSI values stored as NULLs or blank strings.
+SELECT
+    'cheese_production' AS table_name,
+    COUNT(*) AS missing_state_ansi
+FROM cheese_production
+WHERE State_ANSI IS NULL
+   OR TRIM(CAST(State_ANSI AS TEXT)) = ''
+
+UNION ALL
+
+SELECT
+    'coffee_production',
+    COUNT(*)
+FROM coffee_production
+WHERE State_ANSI IS NULL
+   OR TRIM(CAST(State_ANSI AS TEXT)) = ''
+
+UNION ALL
+
+SELECT
+    'egg_production',
+    COUNT(*)
+FROM egg_production
+WHERE State_ANSI IS NULL
+   OR TRIM(CAST(State_ANSI AS TEXT)) = ''
+
+UNION ALL
+
+SELECT
+    'honey_production',
+    COUNT(*)
+FROM honey_production
+WHERE State_ANSI IS NULL
+   OR TRIM(CAST(State_ANSI AS TEXT)) = ''
+
+UNION ALL
+
+SELECT
+    'milk_production',
+    COUNT(*)
+FROM milk_production
+WHERE State_ANSI IS NULL
+   OR TRIM(CAST(State_ANSI AS TEXT)) = ''
+
+UNION ALL
+
+SELECT
+    'yogurt_production',
+    COUNT(*)
+FROM yogurt_production
+WHERE State_ANSI IS NULL
+   OR TRIM(CAST(State_ANSI AS TEXT)) = '';
 
 
--- Checking cheese production records for exact duplicates.
+-- Inspecting the distribution of missing cheese State_ANSI records.
+SELECT
+    Year,
+    Period,
+    COUNT(*) AS blank_state_ansi_rows
+FROM cheese_production
+WHERE State_ANSI IS NULL
+   OR TRIM(CAST(State_ANSI AS TEXT)) = ''
+GROUP BY
+    Year,
+    Period
+ORDER BY
+    Year,
+    Period;
+
+
+/*
+Finding:
+453 cheese production records contain a blank State_ANSI.
+
+Each affected Year/Period reporting slice contains exactly one
+blank State_ANSI record.
+
+This issue was not detected by the original SQL NULL checks
+because SQLite stores '' as text rather than NULL.
+*/
+
+
+-- ============================================================
+-- QA 3: EXACT DUPLICATE CHECKS
+-- ============================================================
+
+-- Checking cheese production for exact duplicate records.
 SELECT
     Year,
     Period,
@@ -152,7 +265,7 @@ GROUP BY
 HAVING COUNT(*) > 1;
 
 
--- Checking coffee production records for exact duplicates.
+-- Checking coffee production for exact duplicate records.
 SELECT
     Year,
     Period,
@@ -172,7 +285,7 @@ GROUP BY
 HAVING COUNT(*) > 1;
 
 
--- Checking egg production records for exact duplicates.
+-- Checking egg production for exact duplicate records.
 SELECT
     Year,
     Period,
@@ -192,7 +305,7 @@ GROUP BY
 HAVING COUNT(*) > 1;
 
 
--- Checking honey production records for exact duplicates.
+-- Checking honey production for exact duplicate records.
 SELECT
     Year,
     Geo_Level,
@@ -210,7 +323,7 @@ GROUP BY
 HAVING COUNT(*) > 1;
 
 
--- Checking milk production records for exact duplicates.
+-- Checking milk production for exact duplicate records.
 SELECT
     Year,
     Period,
@@ -232,7 +345,7 @@ GROUP BY
 HAVING COUNT(*) > 1;
 
 
--- Checking state lookup records for exact duplicates.
+-- Checking state lookup for exact duplicate records.
 SELECT
     State,
     State_ANSI,
@@ -244,7 +357,7 @@ GROUP BY
 HAVING COUNT(*) > 1;
 
 
--- Checking yogurt production records for exact duplicates.
+-- Checking yogurt production for exact duplicate records.
 SELECT
     Year,
     Period,
@@ -265,17 +378,18 @@ GROUP BY
     Value
 HAVING COUNT(*) > 1;
 
--- ✅ QA 3: Confirming that no exact duplicate records are present across the validated tables.
 
+-- ============================================================
+-- QA 4: USDA SUPPRESSION CODES
+-- ============================================================
 
--- 🧪 QA 4: Profiling yogurt production value types for non-numeric USDA codes.
-
--- Counting stored data types in yogurt production values.
+-- Profiling yogurt production Value storage types.
 SELECT
     typeof(Value) AS value_type,
     COUNT(*) AS type_count
 FROM yogurt_production
 GROUP BY typeof(Value);
+
 
 -- Inspecting non-numeric yogurt production values.
 SELECT
@@ -284,17 +398,55 @@ SELECT
 FROM yogurt_production
 WHERE typeof(Value) = 'text'
 GROUP BY Value;
--- ✅ QA 4: Confirming that non-numeric yogurt production values are limited to valid USDA suppression codes.
------------------------------------------------
--- 🔗 QA 5: Checking production State_ANSI codes against the state lookup reference table.
 
+
+/*
+Finding:
+147 yogurt production values are stored as integers.
+
+2 values contain the USDA suppression code '(D)', indicating
+that the values were withheld to avoid disclosure of data for
+individual operations.
+
+These values are retained rather than treated as zero.
+*/
+
+
+-- ============================================================
+-- QA 5: STATE LOOKUP UNIQUENESS
+-- ============================================================
+
+-- Checking that each State_ANSI maps to only one state.
+SELECT
+    State_ANSI,
+    COUNT(*) AS occurrences
+FROM state_lookup
+GROUP BY State_ANSI
+HAVING COUNT(*) > 1;
+
+
+-- Checking that each state appears only once.
+SELECT
+    State,
+    COUNT(*) AS occurrences
+FROM state_lookup
+GROUP BY State
+HAVING COUNT(*) > 1;
+
+
+-- ============================================================
+-- QA 6: State_ANSI REFERENCE INTEGRITY
+-- ============================================================
+
+-- Checking non-blank production State_ANSI codes against the reference table.
 SELECT
     'cheese_production' AS table_name,
     cp.State_ANSI AS unmatched_state_ansi
 FROM cheese_production AS cp
 LEFT JOIN state_lookup AS sl
     ON cp.State_ANSI = sl.State_ANSI
-WHERE sl.State_ANSI IS NULL
+WHERE TRIM(CAST(cp.State_ANSI AS TEXT)) <> ''
+  AND sl.State_ANSI IS NULL
 
 UNION ALL
 
@@ -304,7 +456,8 @@ SELECT
 FROM coffee_production AS cp
 LEFT JOIN state_lookup AS sl
     ON cp.State_ANSI = sl.State_ANSI
-WHERE sl.State_ANSI IS NULL
+WHERE TRIM(CAST(cp.State_ANSI AS TEXT)) <> ''
+  AND sl.State_ANSI IS NULL
 
 UNION ALL
 
@@ -314,7 +467,8 @@ SELECT
 FROM egg_production AS ep
 LEFT JOIN state_lookup AS sl
     ON ep.State_ANSI = sl.State_ANSI
-WHERE sl.State_ANSI IS NULL
+WHERE TRIM(CAST(ep.State_ANSI AS TEXT)) <> ''
+  AND sl.State_ANSI IS NULL
 
 UNION ALL
 
@@ -324,7 +478,8 @@ SELECT
 FROM honey_production AS hp
 LEFT JOIN state_lookup AS sl
     ON hp.State_ANSI = sl.State_ANSI
-WHERE sl.State_ANSI IS NULL
+WHERE TRIM(CAST(hp.State_ANSI AS TEXT)) <> ''
+  AND sl.State_ANSI IS NULL
 
 UNION ALL
 
@@ -334,7 +489,8 @@ SELECT
 FROM milk_production AS mp
 LEFT JOIN state_lookup AS sl
     ON mp.State_ANSI = sl.State_ANSI
-WHERE sl.State_ANSI IS NULL
+WHERE TRIM(CAST(mp.State_ANSI AS TEXT)) <> ''
+  AND sl.State_ANSI IS NULL
 
 UNION ALL
 
@@ -344,8 +500,20 @@ SELECT
 FROM yogurt_production AS yp
 LEFT JOIN state_lookup AS sl
     ON yp.State_ANSI = sl.State_ANSI
-WHERE sl.State_ANSI IS NULL;
+WHERE TRIM(CAST(yp.State_ANSI AS TEXT)) <> ''
+  AND sl.State_ANSI IS NULL;
 
--- ✅ QA 5: Confirming that all production State_ANSI codes match the state lookup reference table.
--- ✅ QA COMPLETE: Confirming that row counts, NULLs, exact duplicates,
--- USDA suppression codes, and State_ANSI reference integrity have been validated.
+
+/*
+QA summary:
+
+- Row counts are reconciled against the post-import baseline.
+- No SQL NULL values are present in the validated columns.
+- Blank-string profiling identifies missing State_ANSI values
+  that SQL NULL checks alone do not detect.
+- No exact duplicate records are present.
+- Yogurt suppression values are identified and retained.
+- State lookup keys are unique.
+- All populated production State_ANSI codes correspond to valid
+  codes in the state lookup reference table.
+*/
